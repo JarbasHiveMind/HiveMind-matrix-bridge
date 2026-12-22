@@ -9,6 +9,10 @@ see: configuration.md
 
 Each section starts with what you see.
 
+## `HiveMind refused this identity: invalid api key`
+
+The access key is wrong, or the server does not know it. Give the bridge the access key that `add-client` printed for it. `hivemind-core list-clients` on the server lists the registered clients.
+
 ## `NodeIdentity not set` or `host not set`
 
 The shared identity file has no key, password or host. Run `hivemind-client --shared set-identity`. See [Server setup](setup.md).
@@ -19,7 +23,7 @@ You ran `set-identity` without `--shared`. Add `--shared`.
 
 ## The bridge logs `connected to Matrix` and then stops
 
-The server does not answer, or it refuses the password. The connection has no retry limit ([issue 60](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/60)). Check the host, the port, the access key and the password.
+The server does not answer, or the password is wrong. The connection has no retry limit ([issue 60](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/60)). Check the host, the port and the password.
 
 ## The room shows `Error`
 
@@ -39,10 +43,10 @@ With `--botname`, a reply that contains the name triggers the bot again ([issue 
 
 ## The server refuses the client key
 
-The server records the key of a client on the first connection. A client with a new identity file has a new key. Remove the recorded key on the server, then start the bridge again:
+The server records the key of a client on the first connection. A client with a new identity file has a new key. Remove the recorded key on the server, then start the bridge again. `hivemind-core list-clients` shows the node ID of the client:
 
 ```bash
-hivemind-core reset-noise-pin 1
+hivemind-core reset-noise-pin "<node id>"
 ```
 
 ## The client refuses the server key

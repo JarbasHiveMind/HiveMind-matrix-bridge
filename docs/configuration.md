@@ -32,7 +32,7 @@ The command logs at `DEBUG` level. The log shows the text of the messages.
 
 ## Server connection
 
-The command has no options for the server connection. The HiveMind client reads the key, the password, the host and the port from `~/.config/hivemind/_identity.json`.
+The command has no options for the server connection ([issue 60](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/60)). The HiveMind client reads the key, the password, the host and the port from `~/.config/hivemind/_identity.json`.
 
 That file is shared by the applications of one user. To give the bridge its own identity, set `XDG_CONFIG_HOME` for `set-identity` and for the bridge:
 
@@ -62,7 +62,7 @@ sequenceDiagram
 
 - With `--botname`, the bridge takes each text message that contains the name. It removes `@name`, `name:` and `name` from the text.
 - Without `--botname`, the bridge takes each text message that another account sends.
-- The utterance has the session id `matrix-<room id>` and the language `en-us`.
+- The utterance has the session id `matrix-<room id>` and the language `en-us`. The command has no option for the language ([issue 60](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/60)).
 - The bridge waits up to 5 seconds for a `speak`. It then waits while more `speak` messages arrive, and joins them with line breaks.
 - If no `speak` arrives, the bridge posts the text `Error`.
 - The bridge sends at most one message each second to Matrix. It handles one message at a time.

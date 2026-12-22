@@ -74,4 +74,4 @@ The `run` command prints the access token to standard output ([issue 59](https:/
 
 ## License
 
-Apache 2.0. See [LICENSE](LICENSE).
+Apache 2.0. See [LICENSE](LICENSE). `pyproject.toml` names MIT ([issue 63](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/63)).

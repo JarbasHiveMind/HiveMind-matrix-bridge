@@ -20,6 +20,8 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e ".[tes
 .venv/bin/python -m pytest tests/ -q
 ```
 
+Two tests in `tests/e2e/` fail with `refusing to pin a server key` (issue 62).
+
 ## Rules
 
 - The server connection is `HiveMindSolver` from `ovos-solver-hivemind-plugin`, built with `autoconnect`. It reads the shared identity file.

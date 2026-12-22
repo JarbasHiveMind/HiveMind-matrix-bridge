@@ -52,10 +52,10 @@ HiveMind-matrix run \
 
 2. Add the client with `add-client`, as in the example. A client can send only the message types that the server allows. The bridge sends one type, `recognizer_loop:utterance`.
 
-   For a client that exists, give the node ID or the access key. The server does not accept the client name here:
+   For a client that exists, give its node ID or its access key. `add-client` prints the node ID, and `hivemind-core list-clients` shows it. The server does not accept the client name here:
 
    ```bash
-   hivemind-core allow-msg recognizer_loop:utterance 1
+   hivemind-core allow-msg recognizer_loop:utterance "<node id>"
    ```
 
    If you give your own `--password` to `add-client`, make it long. The server refuses a password that is easy to guess.
