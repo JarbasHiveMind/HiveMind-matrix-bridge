@@ -1,21 +1,8 @@
-# Grounded in the verified ser9 systemd unit (hivemind-bridge-matrix.service).
-#
-# IMPORTANT / TODO: unlike the other bridges, `HiveMind-matrix run --help`
-# takes NO --host/--port/--access-key/--password flags at all — it reads a
-# pre-paired identity from $XDG_CONFIG_HOME/hivemind/_identity.json
-# (RSA keypair + access_key/password, produced once via a pairing flow).
-# The shared bootstrap in this stack only mints plain access-key/password
-# credentials (hivemind-core add-client) — it does NOT yet generate this
-# identity.json's RSA keypair, so the matrix bridge is NOT auto-paired by
-# `hub-init.sh` today. Until that's added, pair manually:
-#   docker compose --profile matrix run --rm matrix-bridge \
-#     HiveMind-matrix register   # (or equivalent pairing command)
-# and the result will persist in the `matrix-bridge-config` volume.
-# TODO / real finding: this bridge's own requirements.txt pins
-# "hivemind-bus-client<1.0.0", conflicting with the 1.0.13a1 floor used
-# elsewhere in this stack. Installed as-is (its own floor) rather than
-# forcing a newer client and breaking the build — needs an upstream floor
-# bump + relock before this bridge runs against the current client line.
+# The command reads the Matrix token and the HiveMind connection from the
+# environment: MATRIX_TOKEN, HIVEMIND_ACCESS_KEY, HIVEMIND_PASSWORD,
+# HIVEMIND_HOST, HIVEMIND_PORT and HIVEMIND_LANG. The key and the password come
+# from `hivemind-core add-client`. The bridge makes its own keys in /config on
+# the first run, so keep /config in a volume.
 FROM python:3.14-slim
 
 ENV PIP_NO_CACHE_DIR=1
@@ -27,6 +14,5 @@ ENV XDG_CONFIG_HOME=/config \
 
 ENTRYPOINT ["sh", "-c", "exec HiveMind-matrix run \
   --botname \"$MATRIX_BOTNAME\" \
-  --matrixtoken \"$MATRIX_TOKEN\" \
   --matrixhost \"$MATRIX_HOMESERVER\" \
   --room \"$MATRIX_ROOM\""]
