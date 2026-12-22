@@ -1,51 +1,71 @@
-# Configuration & Credentials Reference
+# Configuration
+<!-- agent-hint
+covers: each option of the command, the identity file and the message flow
+source: hm_matrix_bridge/__main__.py, hm_matrix_bridge/__init__.py, hm_matrix_bridge/matrixapi.py
+generated: no
+verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" docs/configuration.md | sort -u); do grep -qF -- "\"$f\"" hm_matrix_bridge/__main__.py || case $f in --app|--shared|--name|--allow|--allow-weak-password|--access-key|--prerelease|--key|--password|--host|--port|--publish) ;; *) exit 1;; esac; done
+see: troubleshooting.md
+-->
 
-The bridge needs two sets of credentials: one for Matrix, one for the HiveMind hub.
+This page lists the options of `HiveMind-matrix run` and tells you how a message moves through the bridge.
 
-## Matrix credentials
-
-| Option | Meaning |
-| --- | --- |
-| `--matrixhost` | Homeserver base URL, for example `https://matrix.org`. Default `https://matrix.org`. |
-| `--matrixtoken` | Access token for the bot account. Get it from a logged-in Matrix client. |
-| `--room` | Alias of the room to join, for example `#hivemind-bots:matrix.org`. The bot account must be a member. |
-| `--botname` | Mention prefix that triggers the bot. The bridge processes only messages that contain this string. If omitted, the bridge processes every message in the room. |
-
-The bot strips the mention before it sends the rest of the message to the hub. It recognizes the forms `@botname`, `botname:`, and bare `botname`.
-
-## HiveMind credentials
-
-| Option | Meaning | Default |
-| --- | --- | --- |
-| `--key` | HiveMind access key, from `hivemind-core add-client`. | read from identity file |
-| `--password` | HiveMind password, from `hivemind-core add-client`. | read from identity file |
-| `--host` | Hub host. A `ws://` prefix is added automatically if you omit the scheme. | read from identity file |
-| `--port` | Hub port. | `5678` |
-
-### Identity file
-
-When `--key/--password/--host` are not passed, the bridge reads them from the stored `NodeIdentity`. Set it once with:
+## Example
 
 ```bash
-hivemind-client set-identity \
-  --key "your-access-key" \
-  --password "your-password" \
-  --host "ws://192.168.1.100"
+HiveMind-matrix run \
+  --botname thehivebot \
+  --matrixtoken "<access token>" \
+  --matrixhost https://matrix.org \
+  --room "#hivemind-bots:matrix.org"
 ```
 
-If neither the options nor a stored identity supply a key, password, and host, the bridge raises:
+## Options
 
+| Option | Default | Effect |
+| :--- | :--- | :--- |
+| `--botname` | none | The name that triggers the bot |
+| `--matrixtoken` | none | Access token of the bot account |
+| `--matrixhost` | `https://matrix.org` | Homeserver URL |
+| `--room` | `#hivemind-bots:matrix.org` | Room that the bridge joins |
+
+The command logs at `DEBUG` level. The log shows the text of the messages.
+
+## Server connection
+
+The command has no options for the server connection. The HiveMind client reads the key, the password, the host and the port from `~/.config/hivemind/_identity.json`.
+
+That file is shared by the applications of one user. To give the bridge its own identity, set `XDG_CONFIG_HOME` for `set-identity` and for the bridge:
+
+```bash
+export XDG_CONFIG_HOME=/srv/matrix-bridge
+hivemind-client --shared set-identity \
+  --key "<access key>" --password "<password>" --host ws://192.168.1.100
+HiveMind-matrix run \
+  --botname thehivebot \
+  --matrixtoken "<access token>" \
+  --matrixhost https://matrix.org \
+  --room "#hivemind-bots:matrix.org"
 ```
-NodeIdentity not set, please pass key/password/host or call 'hivemind-client set-identity'
+
+## Message flow
+
+```mermaid
+sequenceDiagram
+    participant U as Room member
+    participant B as Bridge
+    participant S as hivemind-core
+    U->>B: message with the bot name
+    B->>S: recognizer_loop:utterance
+    S->>B: speak (one or more)
+    B->>U: reply in the room
 ```
 
-## Response timeout
-
-The bridge waits up to 30 seconds for the hub's `speak` reply. On timeout it posts the literal text `Error` to the room. The timeout is a constructor argument, `response_timeout`, on `HiveMindMatrixBridge` for programmatic use.
-
-## Encryption
-
-The HiveMind connection is authenticated and encrypted at the protocol layer, handled by `hivemind-bus-client`. The Matrix connection uses the homeserver's HTTPS endpoint. The underlying client library does not support end-to-end encrypted Matrix rooms. Use an unencrypted room.
+- With `--botname`, the bridge takes each text message that contains the name. It removes `@name`, `name:` and `name` from the text.
+- Without `--botname`, the bridge takes each text message that another account sends.
+- The utterance has the session id `matrix-<room id>` and the language `en-us`.
+- The bridge waits up to 5 seconds for a `speak`. It then waits while more `speak` messages arrive, and joins them with line breaks.
+- If no `speak` arrives, the bridge posts the text `Error`.
+- The bridge sends at most one message each second to Matrix. It handles one message at a time.
 
 ---
-[← Operator setup](operator-setup.md) · [Home](../README.md) · [Examples →](examples.md)
+[← Server setup](setup.md) · [Home](index.md) · [Troubleshooting →](troubleshooting.md)
