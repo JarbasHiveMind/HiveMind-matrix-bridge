@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.1a1](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.1a1) (2026-12-22)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.0a2...0.3.1a1)
+
+**Merged pull requests:**
+
+- fix: keep the access token out of the output, ignore the bot's own messages [\#65](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/pull/65) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.0a2](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.0a2) (2026-11-13)
 
 [Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.0a1...0.3.0a2)
