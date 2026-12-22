@@ -44,6 +44,7 @@ import time
 from unittest.mock import MagicMock, patch
 
 import pytest
+from json_database import JsonStorage
 from ovos_bus_client.message import Message
 
 from hivemind_bus_client.client import HiveMessageBusClient
@@ -63,11 +64,11 @@ def _extract_host_port(url: str):
     return parts[0], int(parts[1])
 
 
-def _make_real_client(url: str, key: str, password: str,
+def _make_real_client(tmp_path, url: str, key: str, password: str,
                       name: str = "matrix-bridge") -> HiveMessageBusClient:
     """A real HiveMessageBusClient pointed at the loopback hub."""
     host, port = _extract_host_port(url)
-    identity = NodeIdentity()
+    identity = NodeIdentity(identity_file=JsonStorage(str(tmp_path / f"{name}.json")))
     identity.access_key = key
     identity.password = password
     identity.default_master = f"ws://{host}"
@@ -164,14 +165,14 @@ def _build_bridge_with_mocked_matrix(captured_sends):
     return bridge, real_solver_holder["solver"]
 
 
-def _bind_real_hivemind(solver, hub_url):
+def _bind_real_hivemind(tmp_path, solver, hub_url):
     """Wire the bridge's real solver to a real HiveMessageBusClient + hub.
 
     Replicates exactly what ``HiveMindSolver.connect()`` does (creates the
     client, connects, registers ``on_mycroft`` handlers for ``speak`` and
     ``ovos.utterance.handled``) but points the client at our loopback hub.
     """
-    client = _make_real_client(hub_url, SAT_KEY, SAT_PASSWORD)
+    client = _make_real_client(tmp_path, hub_url, SAT_KEY, SAT_PASSWORD)
     client.connect(site_id="matrix")
     client.wait_for_handshake(timeout=10)
     assert client.handshake_event.is_set(), "handshake to real hub did not complete"
@@ -187,7 +188,7 @@ def _bind_real_hivemind(solver, hub_url):
 class TestMatrixBridgeRealHiveMindE2E:
     """The genuine round-trip across a real hub."""
 
-    def test_inbound_matrix_to_hub_to_outbound_matrix(self):
+    def test_inbound_matrix_to_hub_to_outbound_matrix(self, tmp_path):
         captured_sends = []
 
         b = TopologyBuilder()
@@ -203,7 +204,7 @@ class TestMatrixBridgeRealHiveMindE2E:
             _setup_agent_responder(m, answer=HUB_REPLY)
 
             bridge, solver = _build_bridge_with_mocked_matrix(captured_sends)
-            client = _bind_real_hivemind(solver, m.network_protocol.url)
+            client = _bind_real_hivemind(tmp_path, solver, m.network_protocol.url)
 
             assert len(m.connected_peers()) == 1, \
                 f"bridge satellite not connected to hub: {m.connected_peers()}"
@@ -235,7 +236,7 @@ class TestMatrixBridgeRealHiveMindE2E:
                     pass
             b.stop_all()
 
-    def test_unmentioned_message_does_not_reach_hub(self):
+    def test_unmentioned_message_does_not_reach_hub(self, tmp_path):
         """A Matrix message without the bot mention is ignored — no hub traffic."""
         captured_sends = []
 
@@ -249,7 +250,7 @@ class TestMatrixBridgeRealHiveMindE2E:
         try:
             _setup_agent_responder(m)
             bridge, solver = _build_bridge_with_mocked_matrix(captured_sends)
-            client = _bind_real_hivemind(solver, m.network_protocol.url)
+            client = _bind_real_hivemind(tmp_path, solver, m.network_protocol.url)
 
             bridge.handle_matrix_utterance({
                 "sender": "@human:matrix.example",

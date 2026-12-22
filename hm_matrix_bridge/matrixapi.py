@@ -95,6 +95,10 @@ class MatrixBot:
 
         try:
             LOG.info('token login')
+            if token:
+                # requests refuses a header value that ends with a line break,
+                # and its error message holds the whole value
+                token = token.strip()
             self.client = MatrixClient(host, token=token)
         except MatrixRequestError as e:
             LOG.exception(e)
@@ -121,13 +125,15 @@ class MatrixBot:
             if event["content"]['membership'] == "join":
                 self.on_joined(event)
         elif event['type'] == "m.room.message":
+            if event['sender'] == self.user_id:
+                return
             if event["content"].get('m.relates_to', {}).get('m.in_reply_to', {}):
                 pass # TODO - get text of original message
             if event['content']['msgtype'] == "m.text":
                 if self.bot_mention:
                     if self.bot_mention in event['content']['body']:
                         self.on_message(event)
-                elif event['sender'] != self.user_id:
+                else:
                     self.on_message(event)
 
 

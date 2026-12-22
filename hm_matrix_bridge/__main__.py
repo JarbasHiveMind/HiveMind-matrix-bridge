@@ -17,7 +17,6 @@ def main():
 @click.option("--matrixhost", help="https://matrix.org", default="https://matrix.org", type=str)
 @click.option("--room", help="#hivemind-bots:matrix.org", type=str, default="#hivemind-bots:matrix.org")
 def launch_bot(botname: str, matrixtoken: str, matrixhost: str, room: str):
-    print(matrixhost, matrixtoken)
     node = HiveMindMatrixBridge(matrix_host=matrixhost, matrix_token=matrixtoken,
                                 room_alias=room, bot_mention=botname)
 
