@@ -25,25 +25,19 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e ".[tes
 
 - The bridge builds its `HiveMessageBusClient`, connects it once, and gives it to `HiveMindSolver` with `bind()`. Do not use the `autoconnect` option of `HiveMindSolver`: it connects without a retry limit.
 - `connect()` gets `handshake_max_retries`. The default of the client, `None`, waits without end.
-
 - Each network wait has a time limit. `MatrixBot` sets one on the `matrix_client` session. It is longer than the long poll of `/sync`.
-
 - `get_spoken_answer` blocks. It runs on the listener thread of `matrix_client`.
 - An event that fails must not end the listener thread.
-
 - All sends go through `MatrixBot.send_text`, which keeps the interval between sends.
-
 - The server controls which message types the client can send. The bridge sends only `recognizer_loop:utterance`. Do not work around a denial.
 - Post the server answer without changes. The fixed text `Error` is the only answer that the bridge writes.
 - Do not print or log the access token.
 
 ## Tests
-
 - A regression test must fail before the fix and pass after it.
 - Do not skip a test because an optional dependency is missing.
 
 ## Pull requests
-
 - Open a draft pull request against `dev`. Do not push to `dev` or `master`.
 - Use conventional commits. Use `feat:` only for a change that a user can see.
 - Keep floor pins only, with no lockfile. Do not add a GPL or AGPL dependency.

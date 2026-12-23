@@ -9,36 +9,31 @@ see: ../README.md
 
 With this bridge, the users of a Matrix room talk to a HiveMind server.
 
-The bridge answers a message that contains the name of the bot.
+```mermaid
+flowchart LR
+    R[Matrix room] <--> B[HiveMind-matrix] <--> S[hivemind-core] <--> A[agent]
+```
 
 ## Quickstart
 
+On the bridge machine, install the bridge:
+
 ```bash
+uv venv
+. .venv/bin/activate
 uv pip install --prerelease=allow HiveMind-matrix-bridge
 ```
 
-On the server, add a client for the bridge. The command makes the access key and the password:
+The server needs an agent that answers. On the server, add a client for the bridge. The command prints the access key and the password:
 
 ```bash
 hivemind-core add-client --name matrix-bridge --allow recognizer_loop:utterance
 ```
 
-```text
-Database backend: SQLiteDB
-Credentials added to database!
-
-Node ID: 1
-Admin Privileges: False
-Friendly Name: matrix-bridge
-Access Key: 59bde3a32b65043f7e36efd80045cc98
-Password: d9b215161055b371dec75f278d52db75
-Allowed Message Types: recognizer_loop:utterance
-```
-
-On the bridge machine, store the credentials and start the bridge:
+On the bridge machine, store them and start the bridge:
 
 ```bash
-hivemind-client --shared set-identity \
+hivemind-client --app matrix-bridge set-identity \
   --key "<access key>" --password "<password>" --host ws://192.168.1.100
 HiveMind-matrix run \
   --botname thehivebot \
@@ -52,6 +47,7 @@ HiveMind-matrix run \
 | Page | What you get there |
 | :--- | :--- |
 | [Matrix account](account.md) | The bot account, its token and the room |
-| [Server setup](setup.md) | The full path from the server to the first reply |
-| [Configuration](configuration.md) | Options, identity file, message flow |
+| [Server setup](setup.md) | The full path from the server to the first answer |
+| [Configuration](configuration.md) | Options, variables, identity file, message flow |
+| [Container](container.md) | The bridge in Docker |
 | [Troubleshooting](troubleshooting.md) | Errors and their repair |

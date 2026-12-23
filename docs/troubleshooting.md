@@ -1,61 +1,94 @@
 # Troubleshooting
 <!-- agent-hint
 covers: the errors that the bridge and the server show, and their repair
-source: hm_matrix_bridge/__init__.py, hm_matrix_bridge/matrixapi.py
+source: hm_matrix_bridge/__init__.py, hm_matrix_bridge/__main__.py, hm_matrix_bridge/matrixapi.py
 generated: no
-verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" docs/troubleshooting.md | sort -u); do grep -qF -- "\"$f\"" hm_matrix_bridge/__main__.py || case $f in --app|--shared|--name|--allow|--allow-weak-password|--access-key|--prerelease|--key|--password|--host|--port|--publish) ;; *) exit 1;; esac; done
+verify: for s in "the certificate of the HiveMind server was refused" "Bad username or token" "Bad username or password" "Verify server details." "Bad formatting of URL." "Invalid URL schema" "Matrix refused the access token" "the Matrix listener stopped" "the homeserver held this send"; do grep -qF -- "$s" docs/troubleshooting.md && grep -rqF --include=*.py -- "$s" hm_matrix_bridge || exit 1; done
 see: configuration.md
 -->
 
 Each section starts with what you see.
 
-## `HiveMind refused this identity: invalid api key`
-
-The access key is wrong, or the server does not know it. Give the bridge the access key that `add-client` printed for it. `hivemind-core list-clients` on the server lists the registered clients.
-
 ## `NodeIdentity not set` or `host not set`
 
-The shared identity file has no key, password or host. Run `hivemind-client --shared set-identity`. See [Server setup](setup.md).
+The bridge found no key, password or host. Run `hivemind-client --app matrix-bridge set-identity`, or give `--key`, `--password` and `--host`. See [Configuration](configuration.md#identity-file).
 
 ## `refusing to write a private key beside the shared` identity
 
-You ran `set-identity` without `--shared`. Add `--shared`.
+You ran `set-identity` without `--app`. Add `--app matrix-bridge`.
 
-## The bridge logs `connected to Matrix` and then stops
+## `HiveMind refused this identity: invalid api key`
 
-The server does not answer, or the password is wrong. The connection has no retry limit ([issue 60](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/60)). Check the host, the port and the password.
+The access key is wrong, or the server does not know it. Give the bridge the access key that `add-client` printed for it. `hivemind-core list-clients` on the server lists the clients.
 
-## The room shows `Error`
+## `the password is wrong`
 
-The server sent no `speak` in time. Check that the server allows `recognizer_loop:utterance` for the client. Check that its agent answers.
+Give the bridge the password that `add-client` printed for its access key. An older `hivemind-bus-client` reports `timed out waiting for handshake` for this error.
 
-## The bot ignores a message
+## `timed out waiting for handshake`
 
-With `--botname`, the message must contain the name with the same letters and case.
+The server did not answer after 10 retries. Check that `hivemind-core listen` runs. Check the host and the port. If no identity file holds a port, give `--port`.
 
-## The bot answers its own replies
+## `the certificate of the HiveMind server was refused`
 
-With `--botname`, a reply that contains the name triggers the bot again ([issue 61](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/61)). Select a name that a reply does not contain.
+If the server has a self-signed certificate, add `--self-signed`.
 
-## `Invalid Node ID!` from `allow-msg`
+## `server Noise static key CHANGED`
 
-`allow-msg` and `reset-noise-pin` accept a node ID or an access key. They do not accept a client name. `hivemind-core list-clients` shows the node IDs.
+The bridge records the key of the server on the first connection. If you did not install the server again, check which machine answers at that address. If you did, remove the recorded key on the bridge machine:
 
-## The server refuses the client key
+```bash
+hivemind-client --app matrix-bridge forget-server
+```
 
-The server records the key of a client on the first connection. A client with a new identity file has a new key. Remove the recorded key on the server, then start the bridge again. `hivemind-core list-clients` shows the node ID of the client:
+If the identity file holds no host or no port, add `--host` and `--port`.
+
+## The server log shows `client Noise static key contradicts the pinned key`
+
+The server records the key of a client on the first connection. A bridge with another identity file has another key. This also occurs when the bridge used the shared identity file with the same access key and then gets its own file. Remove the recorded key on the server, then start the bridge again:
 
 ```bash
 hivemind-core reset-noise-pin "<node id>"
 ```
 
-## The client refuses the server key
+## `Invalid Node ID!` from `allow-msg` or `reset-noise-pin`
 
-The client records the key of the server on the first connection. If you install the server again, remove the recorded key on the bridge machine:
+These commands accept a node ID or an access key. They do not accept a client name. `hivemind-core list-clients` shows the node IDs.
 
-```bash
-hivemind-client --shared forget-server
-```
+## The Matrix login fails
+
+| The bridge logs | Exit code | Check |
+| :--- | :--- | :--- |
+| `Bad username or password` | 2 | The token and the account |
+| `Bad username or token` | 3 | The token |
+| `Verify server details.` | 4 | The homeserver |
+| `Bad formatting of URL.` | 5 | `--matrixhost` has `https://` |
+| `Invalid URL schema` | 6 | `--matrixhost` starts with `http://` or `https://` |
+
+## `Matrix refused the access token`, then `the Matrix listener stopped`
+
+The token is not valid after the start, for example after a sign-out. Get a token and start the bridge again. See [Matrix account](account.md).
+
+## The room shows `Error`
+
+The bridge got no `speak` in time. Read the server log:
+
+| The server log shows | Repair |
+| :--- | :--- |
+| `policy denied 'recognizer_loop:utterance'` | Run `allow-msg` for the client. See [Server setup](setup.md) |
+| `the agent bus is unreachable` | Start the agent of the server |
+
+If the log shows neither line, check that the agent answers within 5 seconds.
+
+## The bot ignores a message
+
+- With `--botname`, the message must contain the name with the same letters and case.
+- The message must be a text message in a room without encryption.
+- The bridge does not answer a message that was sent before it started.
+
+## `the homeserver held this send`
+
+The homeserver limits the rate of the bot. The bridge receives no message while it waits. The command has no option for the send rate.
 
 ---
-[← Configuration](configuration.md) · [Home](index.md)
+[← Container](container.md) · [Home](index.md)

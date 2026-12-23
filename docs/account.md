@@ -1,13 +1,13 @@
 # Matrix account
 <!-- agent-hint
 covers: how to get the bot account, its access token and the room
-source: hm_matrix_bridge/matrixapi.py
+source: hm_matrix_bridge/matrixapi.py, hm_matrix_bridge/__main__.py
 generated: no
-verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" docs/account.md | sort -u); do grep -qF -- "\"$f\"" hm_matrix_bridge/__main__.py || case $f in --app|--shared|--name|--allow|--allow-weak-password|--access-key|--prerelease|--key|--password|--host|--port|--publish) ;; *) exit 1;; esac; done
+verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" docs/account.md | sort -u); do grep -qF -- "\"$f\"" hm_matrix_bridge/__main__.py || exit 1; done
 see: setup.md
 -->
 
-The bridge logs in with an access token. This page tells you how to get the token and which room to use.
+The bridge logs in to Matrix with an access token. This page tells you how to get the token and which room to use.
 
 ## Get the token
 
@@ -26,11 +26,15 @@ Register an account for the bot on a homeserver. You can use a public homeserver
 
 The token gives full control of the bot account. If it becomes public, sign out that session.
 
+Give the token to `--matrixtoken`, or set the variable `MATRIX_TOKEN`. The variable keeps the token out of the process list. The bridge removes white space inside the token.
+
 ## The room
 
 Give the room alias to `--room`, for example `#hivemind-bots:matrix.org`. The bridge joins the room at start. For a room that needs an invite, invite the bot account first.
 
-The bridge uses `matrix-client` without encryption support. Use a room without end-to-end encryption.
+Always give `--room`. The default is the public room `#hivemind-bots:matrix.org`.
+
+The bridge does not read encrypted messages. Use a room without end-to-end encryption.
 
 ## Who can reach the server
 
