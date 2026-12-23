@@ -208,6 +208,7 @@ class TestMatrixBridgeRealHiveMindE2E:
                     pass
             b.stop_all()
 
+    @pytest.mark.xfail(strict=True, raises=ConnectionRefusedError, reason="HiveMind-matrix-bridge#70")
     def test_a_wrong_password_ends_the_start(self, tmp_path):
         b = TopologyBuilder()
         m = b.add_master("M0", use_loopback=True)
