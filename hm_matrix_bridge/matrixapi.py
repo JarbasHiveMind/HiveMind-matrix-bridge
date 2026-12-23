@@ -1,5 +1,6 @@
 import threading
 import time
+from functools import partial
 
 from matrix_client.client import MatrixClient
 from matrix_client.api import MatrixRequestError
@@ -21,10 +22,18 @@ DEFAULT_MIN_SEND_INTERVAL = 1.0
 #: the stall has no log line at all.
 SLOW_SEND_WARNING_SECONDS = 2.0
 
+#: Seconds to wait after a sync that failed, for example on a lost network.
+SYNC_RETRY_SECONDS = 5
+
+#: Seconds without an answer before a request fails. A sync is a long poll of
+#: 30 seconds, so this must be longer.
+REQUEST_TIMEOUT_SECONDS = 60
+
 
 class MatrixBot:
     def __init__(self, host, token, room_id_alias, bot_mention=None,
-                 greeting=None, min_send_interval=None):
+                 greeting=None, min_send_interval=None,
+                 request_timeout=REQUEST_TIMEOUT_SECONDS):
         self.client = None
         self.host = host
         self.bot_mention = bot_mention
@@ -35,9 +44,15 @@ class MatrixBot:
         self._send_lock = threading.Lock()
         self._last_send = 0.0
         self.connect_to_matrix(host, token)
+        # matrix_client has no option for a time limit
+        session = self.client.api.session
+        session.request = partial(session.request, timeout=request_timeout)
+        known_rooms = set(self.client.rooms)
         self.room = self.client.join_room(room_id_alias)
-        self.room.add_listener(self.handle_message)
-        self.client.start_listener_thread()
+        if self.room.room_id not in known_rooms:
+            self._skip_history()
+        self.room.add_listener(self._on_event)
+        self.client.start_listener_thread(exception_handler=self._on_sync_error)
         self.on_connected()
 
     def send_text(self, text: str):
@@ -71,15 +86,42 @@ class MatrixBot:
                         "receives nothing while it waits; raise "
                         "min_send_interval if this repeats")
 
+    def _skip_history(self):
+        """Read past the messages that are older than the first join.
+
+        The first sync that has the room carries them, and sets prev_batch.
+        For a member, that was the sync that the client does when it starts, and
+        a quiet room is in no later one.
+        """
+        while self.room.prev_batch is None:
+            self.client._sync()
+
+    def _on_event(self, room, event):
+        """An event that fails must not end the listener thread."""
+        try:
+            self.handle_message(room, event)
+        except Exception:
+            LOG.exception(f"failed to handle a {event.get('type')} event")
+
+    def _on_sync_error(self, error):
+        if isinstance(error, MatrixRequestError) and error.code in (401, 403):
+            LOG.error(f"Matrix refused the access token: {error}")
+            self.client.should_listen = False
+            return
+        LOG.warning(f"Matrix sync failed, next attempt in "
+                    f"{SYNC_RETRY_SECONDS} seconds: {error}")
+        time.sleep(SYNC_RETRY_SECONDS)
+
     def on_connected(self):
         pass
 
     def on_joined(self, event):
-        LOG.info("{0} joined".format(event['content']['displayname']))
+        # displayname is optional
+        name = event['content'].get('displayname') or event['sender']
+        LOG.info(f"{name} joined")
 
         if self.greeting:
-            self.send_text(self.greeting +
-                           f" @{event['content']['displayname']}")
+            self.send_text(f"{self.greeting} @{name}")
 
     def on_message(self, event):
         LOG.info("{0}: {1}".format(event['sender'], event['content']['body']))
@@ -96,9 +138,9 @@ class MatrixBot:
         try:
             LOG.info('token login')
             if token:
-                # requests refuses a header value that ends with a line break,
-                # and its error message holds the whole value
-                token = token.strip()
+                # requests refuses a header value with a line break in it, and
+                # its error message holds the whole value
+                token = "".join(token.split())
             self.client = MatrixClient(host, token=token)
         except MatrixRequestError as e:
             LOG.exception(e)
@@ -127,9 +169,9 @@ class MatrixBot:
         elif event['type'] == "m.room.message":
             if event['sender'] == self.user_id:
                 return
-            if event["content"].get('m.relates_to', {}).get('m.in_reply_to', {}):
-                pass # TODO - get text of original message
-            if event['content']['msgtype'] == "m.text":
+            # TODO - for a reply, get the text of the original message
+            # the content of a deleted message is empty
+            if event['content'].get('msgtype') == "m.text":
                 if self.bot_mention:
                     if self.bot_mention in event['content']['body']:
                         self.on_message(event)

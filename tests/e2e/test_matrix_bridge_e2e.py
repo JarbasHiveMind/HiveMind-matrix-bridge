@@ -39,7 +39,7 @@ bot user + room, posts a real Matrix message, and asserts the reply lands back
 in the room over the real Matrix protocol. That closes the only mocked seam
 here. Out of scope for this test because it needs a homeserver container.
 """
-import threading
+import socket
 import time
 from unittest.mock import MagicMock, patch
 
@@ -47,9 +47,10 @@ import pytest
 from json_database import JsonStorage
 from ovos_bus_client.message import Message
 
-from hivemind_bus_client.client import HiveMessageBusClient
 from hivemind_bus_client.identity import NodeIdentity
 from hivescope.topology import TopologyBuilder
+
+from hm_matrix_bridge import HiveMindMatrixBridge
 
 
 SAT_KEY = "matrix-bridge-key"
@@ -64,26 +65,8 @@ def _extract_host_port(url: str):
     return parts[0], int(parts[1])
 
 
-def _make_real_client(tmp_path, url: str, key: str, password: str,
-                      name: str = "matrix-bridge") -> HiveMessageBusClient:
-    """A real HiveMessageBusClient pointed at the loopback hub."""
-    host, port = _extract_host_port(url)
-    identity = NodeIdentity(identity_file=JsonStorage(str(tmp_path / f"{name}.json")))
-    identity.access_key = key
-    identity.password = password
-    identity.default_master = f"ws://{host}"
-    identity.default_port = port
-    identity.name = name
-    identity.site_id = "matrix"
-    return HiveMessageBusClient(
-        key=key,
-        password=password,
-        host=f"ws://{host}",
-        port=port,
-        useragent=name,
-        self_signed=False,
-        identity=identity,
-    )
+def _identity(tmp_path):
+    return NodeIdentity(identity_file=JsonStorage(str(tmp_path / "matrix-bridge.json")))
 
 
 def _setup_agent_responder(master_node, answer: str = HUB_REPLY):
@@ -114,75 +97,28 @@ def _setup_agent_responder(master_node, answer: str = HUB_REPLY):
     bus.on("recognizer_loop:utterance", _responder)
 
 
-def _build_bridge_with_mocked_matrix(captured_sends):
-    """Construct the REAL HiveMindMatrixBridge with only the Matrix side mocked.
+def _build_bridge(tmp_path, captured_sends, hub_url, password=SAT_PASSWORD, **kwargs):
+    """The real bridge, connected to the real server, with only Matrix mocked.
 
-    Returns ``(bridge, hm_client_holder)`` where the bridge is the production
-    class. ``MatrixClient`` (the only network-touching Matrix piece) is patched
-    so ``MatrixBot.__init__`` runs for real but talks to a fake homeserver; the
-    fake room's ``send_text`` appends to ``captured_sends``. ``HiveMindSolver``
-    is patched to *not* autoconnect during construction (no identity on disk in
-    CI); the test binds a real loopback client afterwards.
+    ``MatrixClient``, the piece that touches the network, is patched, so
+    ``MatrixBot.__init__`` runs for real. The ``send_text`` of the fake room
+    appends to ``captured_sends``.
     """
-    import hm_matrix_bridge
-
     fake_room = MagicMock(name="matrix_room")
     fake_room.send_text.side_effect = lambda text: captured_sends.append(text)
-
     fake_client = MagicMock(name="matrix_client")
     fake_client.join_room.return_value = fake_room
     fake_client.user_id = "@thehivebot:matrix.example"
 
-    # Patch MatrixClient where matrixapi imports it so MatrixBot.__init__ runs
-    # for real against a fake homeserver (no live network).
-    matrix_client_patch = patch(
-        "hm_matrix_bridge.matrixapi.MatrixClient", return_value=fake_client
-    )
-
-    # Patch HiveMindSolver so the bridge constructs without autoconnecting to a
-    # configured identity. We bind a real loopback client to the solver next.
-    from ovos_hivemind_solver import HiveMindSolver
-    real_solver_holder = {}
-
-    def _solver_factory(config=None, **kwargs):
-        cfg = dict(config or {})
-        cfg["autoconnect"] = False  # we connect explicitly to the loopback hub
-        solver = HiveMindSolver(config=cfg, **kwargs)
-        real_solver_holder["solver"] = solver
-        return solver
-
-    solver_patch = patch("hm_matrix_bridge.HiveMindSolver",
-                         side_effect=_solver_factory)
-
-    with matrix_client_patch, solver_patch:
-        bridge = hm_matrix_bridge.HiveMindMatrixBridge(
+    host, port = _extract_host_port(hub_url)
+    with patch("hm_matrix_bridge.matrixapi.MatrixClient", return_value=fake_client):
+        return HiveMindMatrixBridge(
             matrix_host="https://matrix.example",
             matrix_token="fake-token",
             room_alias="#hivemind-bots:matrix.example",
             bot_mention=BOT_MENTION,
-        )
-
-    return bridge, real_solver_holder["solver"]
-
-
-def _bind_real_hivemind(tmp_path, solver, hub_url):
-    """Wire the bridge's real solver to a real HiveMessageBusClient + hub.
-
-    Replicates exactly what ``HiveMindSolver.connect()`` does (creates the
-    client, connects, registers ``on_mycroft`` handlers for ``speak`` and
-    ``ovos.utterance.handled``) but points the client at our loopback hub.
-    """
-    client = _make_real_client(tmp_path, hub_url, SAT_KEY, SAT_PASSWORD)
-    client.connect(site_id="matrix")
-    client.wait_for_handshake(timeout=10)
-    assert client.handshake_event.is_set(), "handshake to real hub did not complete"
-
-    solver.bind(client)
-    client.on_mycroft("speak", solver._receive_answer)
-    client.on_mycroft("ovos.utterance.handled", solver._end_of_response)
-    # give the encrypted HELLO time to register the peer on the hub
-    time.sleep(1)
-    return client
+            key=SAT_KEY, password=password, host=f"ws://{host}", port=port,
+            identity=_identity(tmp_path), **kwargs)
 
 
 class TestMatrixBridgeRealHiveMindE2E:
@@ -203,8 +139,9 @@ class TestMatrixBridgeRealHiveMindE2E:
         try:
             _setup_agent_responder(m, answer=HUB_REPLY)
 
-            bridge, solver = _build_bridge_with_mocked_matrix(captured_sends)
-            client = _bind_real_hivemind(tmp_path, solver, m.network_protocol.url)
+            bridge = _build_bridge(tmp_path, captured_sends, m.network_protocol.url,
+                                   lang="pt-pt")
+            client = bridge.solver.hm
 
             assert len(m.connected_peers()) == 1, \
                 f"bridge satellite not connected to hub: {m.connected_peers()}"
@@ -228,6 +165,8 @@ class TestMatrixBridgeRealHiveMindE2E:
             # And the round-trip really crossed the hub: the hub's agent bus saw
             # the utterance the bridge injected over the WebSocket.
             m.agent_protocol.assert_injected("recognizer_loop:utterance", count=1)
+            utterance = m.agent_protocol.last_injected("recognizer_loop:utterance")
+            assert utterance.data == {"utterances": ["what is the answer"], "lang": "pt-pt"}
         finally:
             if client is not None:
                 try:
@@ -249,8 +188,9 @@ class TestMatrixBridgeRealHiveMindE2E:
         client = None
         try:
             _setup_agent_responder(m)
-            bridge, solver = _build_bridge_with_mocked_matrix(captured_sends)
-            client = _bind_real_hivemind(tmp_path, solver, m.network_protocol.url)
+            bridge = _build_bridge(tmp_path, captured_sends, m.network_protocol.url,
+                                   lang="pt-pt")
+            client = bridge.solver.hm
 
             bridge.handle_matrix_utterance({
                 "sender": "@human:matrix.example",
@@ -267,3 +207,23 @@ class TestMatrixBridgeRealHiveMindE2E:
                 except Exception:
                     pass
             b.stop_all()
+
+    def test_a_wrong_password_ends_the_start(self, tmp_path):
+        b = TopologyBuilder()
+        m = b.add_master("M0", use_loopback=True)
+        m.register_satellite(SAT_KEY, password=SAT_PASSWORD,
+                             allowed_types=["recognizer_loop:utterance"])
+        b.start_all()
+        try:
+            with pytest.raises(RuntimeError, match="timed out waiting for handshake"):
+                _build_bridge(tmp_path, [], m.network_protocol.url, handshake_max_retries=1,
+                              password="another-password-that-is-long-enough")
+        finally:
+            b.stop_all()
+
+    def test_a_server_that_does_not_answer_ends_the_start(self, tmp_path):
+        unused = socket.create_server(("127.0.0.1", 0))
+        port = unused.getsockname()[1]
+        unused.close()
+        with pytest.raises(RuntimeError, match="timed out waiting for handshake"):
+            _build_bridge(tmp_path, [], f"ws://127.0.0.1:{port}/", handshake_max_retries=1)

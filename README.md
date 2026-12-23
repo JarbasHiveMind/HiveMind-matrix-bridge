@@ -94,6 +94,8 @@ The bridge strips the mention, forwards `what time is it?` to the hub, waits for
 | `--password` | HiveMind password | read from identity file |
 | `--host` | HiveMind host (a `ws://` prefix is added if no scheme) | read from identity file |
 | `--port` | HiveMind port | `5678` |
+| `--self-signed` | Accept a self-signed certificate of a `wss://` server | off |
+| `--lang` | Language of the messages | `en-us` |
 
 When `--key/--password/--host` are omitted, the bridge reads them from the stored `NodeIdentity`. If none of the three are available, the bridge exits with an error that points you at `hivemind-client set-identity`.
 
