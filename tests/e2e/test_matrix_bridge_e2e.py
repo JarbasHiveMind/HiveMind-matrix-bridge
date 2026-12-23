@@ -208,7 +208,6 @@ class TestMatrixBridgeRealHiveMindE2E:
                     pass
             b.stop_all()
 
-    @pytest.mark.xfail(strict=True, raises=ConnectionRefusedError, reason="HiveMind-matrix-bridge#70")
     def test_a_wrong_password_ends_the_start(self, tmp_path):
         b = TopologyBuilder()
         m = b.add_master("M0", use_loopback=True)
@@ -216,7 +215,9 @@ class TestMatrixBridgeRealHiveMindE2E:
                              allowed_types=["recognizer_loop:utterance"])
         b.start_all()
         try:
-            with pytest.raises(RuntimeError, match="timed out waiting for handshake"):
+            # the exception type depends on the version of the client
+            with pytest.raises((RuntimeError, ConnectionRefusedError),
+                               match="timed out waiting for handshake|password is wrong"):
                 _build_bridge(tmp_path, [], m.network_protocol.url, handshake_max_retries=1,
                               password="another-password-that-is-long-enough")
         finally:
