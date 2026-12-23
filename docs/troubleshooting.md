@@ -3,7 +3,7 @@
 covers: the errors that the bridge and the server show, and their repair
 source: hm_matrix_bridge/__init__.py, hm_matrix_bridge/__main__.py, hm_matrix_bridge/matrixapi.py
 generated: no
-verify: for s in "the certificate of the HiveMind server was refused" "Bad username or token" "Bad username or password" "Verify server details." "Bad formatting of URL." "Invalid URL schema" "Matrix refused the access token" "the Matrix listener stopped" "the homeserver held this send"; do grep -qF -- "$s" docs/troubleshooting.md && grep -rqF --include=*.py -- "$s" hm_matrix_bridge || exit 1; done
+verify: for s in "the certificate of the HiveMind server was refused" "Bad username or token" "Bad username or password" "Verify server details." "Matrix refused the access token" "the Matrix listener stopped" "the homeserver held this send"; do grep -qF -- "$s" docs/troubleshooting.md && grep -rqF --include=*.py -- "$s" hm_matrix_bridge || exit 1; done
 see: configuration.md
 -->
 
@@ -57,13 +57,13 @@ These commands accept a node ID or an access key. They do not accept a client na
 
 ## The Matrix login fails
 
-| The bridge logs | Exit code | Check |
+| The bridge shows | Exit code | Check |
 | :--- | :--- | :--- |
 | `Bad username or password` | 2 | The token and the account |
 | `Bad username or token` | 3 | The token |
 | `Verify server details.` | 4 | The homeserver |
-| `Bad formatting of URL.` | 5 | `--matrixhost` has `https://` |
-| `Invalid URL schema` | 6 | `--matrixhost` starts with `http://` or `https://` |
+| `No scheme in homeserver url` | 1 | `--matrixhost` starts with `http://` or `https://` |
+| `Something went wrong in GET requesting` | 1 | The scheme and the host name of `--matrixhost`, and the network |
 
 ## `Matrix refused the access token`, then `the Matrix listener stopped`
 

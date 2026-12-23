@@ -25,7 +25,7 @@ uv venv && uv pip install --python .venv/bin/python --prerelease=allow -e ".[tes
 
 - The bridge builds its `HiveMessageBusClient`, connects it once, and gives it to `HiveMindSolver` with `bind()`. Do not use the `autoconnect` option of `HiveMindSolver`: it connects without a retry limit.
 - `connect()` gets `handshake_max_retries`. The default of the client, `None`, waits without end.
-- Each network wait has a time limit. `MatrixBot` sets one on the `matrix_client` session. It is longer than the long poll of `/sync`.
+- `MatrixBot` sets a time limit on the `matrix_client` session after the login. It is longer than the long poll of `/sync`. The two login requests (`whoami` and the first sync) have no time limit. The wait of `matrix_client` on HTTP 429 has no retry limit.
 - `get_spoken_answer` blocks. It runs on the listener thread of `matrix_client`.
 - An event that fails must not end the listener thread.
 - All sends go through `MatrixBot.send_text`, which keeps the interval between sends.
