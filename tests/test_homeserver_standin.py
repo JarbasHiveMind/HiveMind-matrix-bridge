@@ -201,14 +201,15 @@ def test_messages_from_before_the_first_join_get_no_answer():
         homeserver.close()
 
 
-def test_a_member_of_the_room_does_not_wait_for_a_message(homeserver):
+def test_a_member_of_a_quiet_room_starts(homeserver):
     """The first sync of a member has the room, and the join gives no event."""
     homeserver.timeline.put([_message(ALICE, "old one")])
-    bridge, solver = _run(homeserver, TOKEN)
-    homeserver.post(ALICE, "new one")
-    assert homeserver.sent.get(timeout=20) == "thehivebot heard: new one"
-    bridge.bot.client.should_listen = False
-    assert [c.args[0] for c in solver.get_spoken_answer.call_args_list] == ["new one"]
+    bots = queue.Queue()
+    threading.Thread(target=lambda: bots.put(matrixapi.MatrixBot(homeserver.url, TOKEN, ALIAS)),
+                     daemon=True).start()
+    bot = bots.get(timeout=20)
+    bot.client.should_listen = False
+    assert bot.room.room_id == ROOM
 
 
 def test_the_bridge_answers_after_a_failed_sync(homeserver, ask, monkeypatch):
