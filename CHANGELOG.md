@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2a2](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.2a2) (2026-12-23)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.2a1...0.3.2a2)
+
+**Merged pull requests:**
+
+- test: accept each error that a wrong password can cause [\#71](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/pull/71) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.2a1](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.2a1) (2026-12-23)
 
 [Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.1a1...0.3.2a1)
