@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from hm_matrix_bridge import matrixapi
+from hm_matrix_bridge import HiveMindMatrixBridge, matrixapi
 from hm_matrix_bridge.__main__ import main
 
 TOKEN = "not-a-real-token"
@@ -35,6 +35,7 @@ class Homeserver:
         """``history`` is in the room before the bot joins for the first time."""
         self.history = [_message(ALICE, body) for body in history]
         self.failures = queue.Queue()
+        self.bot_is_member = False
         self.timeline = queue.Queue()
         self.sent = queue.Queue()
         self.tokens = set()
@@ -54,6 +55,7 @@ class Homeserver:
             events = self.timeline.get(timeout=0.2)
         except queue.Empty:
             return {"next_batch": "s"}
+        self.bot_is_member = True
         return {"next_batch": "s", "rooms": {"join": {ROOM: {
             "timeline": {"events": events, "prev_batch": "p"}}}}}
 
@@ -74,9 +76,10 @@ class Homeserver:
                 elif path.startswith("/sync"):
                     reply = homeserver._sync()
                 elif path.startswith("/join/"):
-                    homeserver.timeline.put(homeserver.history + [
-                        {"type": "m.room.member", "sender": BOT, "state_key": BOT,
-                         "content": {"membership": "join"}}])
+                    if not homeserver.bot_is_member:
+                        homeserver.timeline.put(homeserver.history + [
+                            {"type": "m.room.member", "sender": BOT, "state_key": BOT,
+                             "content": {"membership": "join"}}])
                     reply = {"room_id": ROOM}
                 elif re.match("/rooms/[^/]+/send/", path):
                     text = json.loads(body)["body"]
@@ -170,17 +173,20 @@ def ask(homeserver):
     bridge.bot.client.should_listen = False
 
 
-@pytest.mark.parametrize("event", [
-    pytest.param({"type": "m.room.message", "sender": ALICE, "content": {}},
+@pytest.mark.parametrize("event, errors", [
+    pytest.param({"type": "m.room.message", "sender": ALICE, "content": {}}, 0,
                  id="deleted message"),
     pytest.param({"type": "m.room.message", "sender": ALICE,
-                  "content": {"msgtype": "m.text"}}, id="text message with no body"),
+                  "content": {"msgtype": "m.text"}}, 1, id="text message with no body"),
     pytest.param({"type": "m.room.member", "sender": ALICE, "state_key": ALICE,
-                  "content": {"membership": "join"}}, id="join with no display name"),
+                  "content": {"membership": "join"}}, 0, id="join with no display name"),
 ])
-def test_the_bridge_answers_after_an_incomplete_event(homeserver, ask, event):
-    homeserver.timeline.put([event])
-    assert ask("what time is it") == ["what time is it"]
+def test_the_bridge_answers_after_an_incomplete_event(homeserver, ask, event, errors):
+    with patch.object(matrixapi.LOG, "exception") as log:
+        # one sync holds both, and an error must not lose the second
+        homeserver.timeline.put([event, _message(ALICE, "what time is it")])
+        assert homeserver.sent.get(timeout=20) == "thehivebot heard: what time is it"
+    assert log.call_count == errors
 
 
 def test_messages_from_before_the_first_join_get_no_answer():
@@ -212,6 +218,14 @@ def test_the_bridge_answers_after_a_failed_sync(homeserver, ask, monkeypatch):
     homeserver.failures.put((200, b"<html>not JSON</html>"))
     assert waits.get(timeout=20) == 5
     assert ask("what time is it") == ["what time is it"]
+
+
+def test_the_retries_have_a_limit(homeserver):
+    with patch("hm_matrix_bridge.HiveMessageBusClient") as client:
+        bridge = HiveMindMatrixBridge(homeserver.url, TOKEN, ALIAS)
+    bridge.bot.client.should_listen = False
+    client.return_value.connect.assert_called_once_with(
+        site_id="matrix", handshake_max_retries=10)
 
 
 def test_a_refused_token_ends_the_listener(homeserver, ask):

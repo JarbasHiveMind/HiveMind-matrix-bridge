@@ -38,10 +38,8 @@ class MatrixBot:
         self._send_lock = threading.Lock()
         self._last_send = 0.0
         self.connect_to_matrix(host, token)
-        known_rooms = set(self.client.rooms)
         self.room = self.client.join_room(room_id_alias)
-        if self.room.room_id not in known_rooms:
-            self._skip_history()
+        self._skip_history()
         self.room.add_listener(self._on_event)
         self.client.start_listener_thread(exception_handler=self._on_sync_error)
         self.on_connected()
@@ -81,6 +79,7 @@ class MatrixBot:
         """Read past the messages that are older than the first join.
 
         The first sync that has the room carries them, and sets prev_batch.
+        For a member, that is the sync that the client does when it starts.
         """
         while self.room.prev_batch is None:
             self.client._sync()
