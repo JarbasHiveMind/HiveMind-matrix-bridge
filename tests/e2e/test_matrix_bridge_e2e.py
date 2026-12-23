@@ -215,7 +215,9 @@ class TestMatrixBridgeRealHiveMindE2E:
                              allowed_types=["recognizer_loop:utterance"])
         b.start_all()
         try:
-            with pytest.raises(RuntimeError, match="timed out waiting for handshake"):
+            # the exception type depends on the version of the client
+            with pytest.raises((RuntimeError, ConnectionRefusedError),
+                               match="timed out waiting for handshake|password is wrong"):
                 _build_bridge(tmp_path, [], m.network_protocol.url, handshake_max_retries=1,
                               password="another-password-that-is-long-enough")
         finally:
