@@ -1,4 +1,5 @@
 import json
+import ssl
 import time
 
 from matrix_client.api import MatrixRequestError
@@ -40,7 +41,17 @@ class HiveMindMatrixBridge:
                                       identity=identity or NodeIdentity(app_name="matrix-bridge"),
                                       websocket_ping_interval=10,
                                       websocket_ping_timeout=5)
-        client.connect(site_id="matrix", handshake_max_retries=handshake_max_retries)
+        errors = []
+        client.emitter.on("error", errors.append)
+        try:
+            client.connect(site_id="matrix", handshake_max_retries=handshake_max_retries)
+        except RuntimeError as e:
+            if errors and isinstance(errors[-1], ssl.SSLCertVerificationError):
+                raise RuntimeError(
+                    "the certificate of the HiveMind server was refused: "
+                    f"{errors[-1].verify_message}. If the server has a self-signed "
+                    "certificate, use --self-signed") from e
+            raise
         self.solver.bind(client)
         # HiveMindSolver.connect registers these two, but has no retry limit
         client.on_mycroft("speak", self.solver._receive_answer)

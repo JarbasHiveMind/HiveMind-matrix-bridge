@@ -62,8 +62,7 @@ Note the **access key**, **password**, and the hub **host** and **port**
 (default WebSocket port `5678`). The bridge connects as a HiveMind *satellite*
 with these.
 
-This bridge reads its HiveMind identity from disk. It has no
-`--key/--password` flags of its own, so store the credentials once:
+Pass them with `--key`, `--password`, `--host` and `--port`, or store them once:
 
 ```bash
 hivemind-client set-identity \

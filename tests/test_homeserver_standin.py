@@ -4,9 +4,11 @@ The stand-in serves the four endpoints of the Client-Server API that the
 bridge uses. As a homeserver does, it sends each message of the bot back to
 the bot in the next ``/sync`` response.
 """
+import datetime
 import json
 import queue
 import re
+import ssl
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,6 +16,12 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+from hivemind_bus_client.identity import NodeIdentity
+from json_database import JsonStorage
 
 from hm_matrix_bridge import HiveMindMatrixBridge, matrixapi
 from hm_matrix_bridge.__main__ import main
@@ -36,6 +44,9 @@ class Homeserver:
         self.history = [_message(ALICE, body) for body in history]
         self.failures = queue.Queue()
         self.bot_is_member = False
+        self.hold_sync = False
+        self.held = threading.Event()
+        self._closed = threading.Event()
         self.timeline = queue.Queue()
         self.sent = queue.Queue()
         self.tokens = set()
@@ -47,6 +58,7 @@ class Homeserver:
         self.timeline.put([_message(sender, body)])
 
     def close(self):
+        self._closed.set()
         self._http.shutdown()
         self._http.server_close()
 
@@ -67,6 +79,10 @@ class Homeserver:
                 path = self.path.removeprefix("/_matrix/client/r0")
                 if path == "/account/whoami":
                     reply = {"user_id": BOT}
+                elif path.startswith("/sync") and homeserver.hold_sync:
+                    homeserver.held.set()
+                    homeserver._closed.wait()
+                    return
                 elif path.startswith("/sync") and not homeserver.failures.empty():
                     status, body = homeserver.failures.get()
                     self.send_response(status)
@@ -219,6 +235,58 @@ def test_the_bridge_answers_after_a_failed_sync(homeserver, ask, monkeypatch):
     homeserver.failures.put((200, b"<html>not JSON</html>"))
     assert waits.get(timeout=20) == 5
     assert ask("what time is it") == ["what time is it"]
+
+
+def test_a_sync_without_an_answer_is_tried_again(homeserver, monkeypatch):
+    monkeypatch.setattr(matrixapi, "SYNC_RETRY_SECONDS", 0.1)
+    bot = matrixapi.MatrixBot(homeserver.url, TOKEN, ALIAS, request_timeout=2)
+    received = queue.Queue()
+    bot.on_message = lambda event: received.put(event["content"]["body"])
+
+    homeserver.hold_sync = True
+    assert homeserver.held.wait(20)
+    homeserver.hold_sync = False
+    homeserver.post(ALICE, "still there?")
+    assert received.get(timeout=20) == "still there?"
+    bot.client.should_listen = False
+
+
+def test_a_request_has_a_time_limit_longer_than_the_long_poll(homeserver):
+    bot = matrixapi.MatrixBot(homeserver.url, TOKEN, ALIAS)
+    bot.client.should_listen = False
+    assert bot.client.api.session.request.keywords == {"timeout": 60}
+
+
+def test_a_refused_certificate_names_the_option(tmp_path):
+    """The last line of the error is the one that the operator reads."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "stand-in")])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=1))
+            .not_valid_after(now + datetime.timedelta(days=1))
+            .sign(key, hashes.SHA256()))
+    pem = tmp_path / "server.pem"
+    pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM) +
+                    key.private_bytes(serialization.Encoding.PEM,
+                                      serialization.PrivateFormat.PKCS8,
+                                      serialization.NoEncryption()))
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pem)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    identity = NodeIdentity(identity_file=JsonStorage(str(tmp_path / "identity.json")))
+    try:
+        with pytest.raises(RuntimeError, match="refused: self.signed certificate.*use --self-signed$"):
+            HiveMindMatrixBridge("http://unused.example", TOKEN, ALIAS, key="k",
+                                 password="a-long-enough-password", host="wss://127.0.0.1",
+                                 port=server.server_port, handshake_max_retries=0,
+                                 identity=identity)
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_the_retries_have_a_limit(homeserver):

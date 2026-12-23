@@ -1,5 +1,6 @@
 import threading
 import time
+from functools import partial
 
 from matrix_client.client import MatrixClient
 from matrix_client.api import MatrixRequestError
@@ -24,10 +25,15 @@ SLOW_SEND_WARNING_SECONDS = 2.0
 #: Seconds to wait after a sync that failed, for example on a lost network.
 SYNC_RETRY_SECONDS = 5
 
+#: Seconds without an answer before a request fails. A sync is a long poll of
+#: 30 seconds, so this must be longer.
+REQUEST_TIMEOUT_SECONDS = 60
+
 
 class MatrixBot:
     def __init__(self, host, token, room_id_alias, bot_mention=None,
-                 greeting=None, min_send_interval=None):
+                 greeting=None, min_send_interval=None,
+                 request_timeout=REQUEST_TIMEOUT_SECONDS):
         self.client = None
         self.host = host
         self.bot_mention = bot_mention
@@ -38,6 +44,9 @@ class MatrixBot:
         self._send_lock = threading.Lock()
         self._last_send = 0.0
         self.connect_to_matrix(host, token)
+        # matrix_client has no option for a time limit
+        session = self.client.api.session
+        session.request = partial(session.request, timeout=request_timeout)
         known_rooms = set(self.client.rooms)
         self.room = self.client.join_room(room_id_alias)
         if self.room.room_id not in known_rooms:

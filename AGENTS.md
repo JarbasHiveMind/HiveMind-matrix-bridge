@@ -86,25 +86,16 @@ before inventing a new pattern here.
 
 ## Repo-specific rules
 
-- **Composition, not inheritance — this repo does not yet fully comply.**
-  `HiveMindMatrixBridge.__init__` (`hm_matrix_bridge/__init__.py`) constructs
-  `HiveMindSolver(config={..., "autoconnect": True})` directly, and
-  `HiveMindSolver` opens its `HiveMessageBusClient` connection as a side
-  effect of construction rather than a separate, explicit connect step. This
-  is a standing requirement, not a description of current behaviour: the
-  client should be built (or injected) without connecting, and connected
-  once, explicitly, from a `start()`-style method — never re-connected or
-  re-run on every message. Any change that touches bridge construction should
-  move toward this shape rather than add more logic on top of the
-  `autoconnect=True` shortcut.
-- **`connect()` must bound `handshake_max_retries`.** The
-  `hivemind-bus-client` floor is `>=1.0.13a1`; that client's own default for
-  `handshake_max_retries` is `None`, meaning retry forever. Whatever layer in
-  this bridge ends up calling `connect()` (directly, or through
-  `HiveMindSolver`/`autoconnect`) must bound it explicitly — an unbounded
-  default hangs indefinitely against a stalled or unreachable hub instead of
-  failing fast. Treat an unbounded `connect()` call anywhere in the chain as a
-  bug to fix, not an acceptable default.
+- **Composition, not inheritance.** `HiveMindMatrixBridge.__init__`
+  (`hm_matrix_bridge/__init__.py`) builds the `HiveMessageBusClient`, connects
+  it once, and gives it to `HiveMindSolver` with `bind()`. Do not use the
+  `autoconnect` option of `HiveMindSolver`: it connects without a retry limit.
+- **`connect()` must bound `handshake_max_retries`.** The default of the client
+  is `None`, which waits without end for a server that does not answer. The
+  bridge passes `DEFAULT_HANDSHAKE_MAX_RETRIES`.
+- **Each wait for the network needs a time limit.** `matrix_client` has none, so
+  `MatrixBot` sets one on its session. It must be longer than the long poll of
+  `/sync`.
 - **The hub owns ACL, not this bridge.** A freshly registered HiveMind client
   is denied every message type until an admin runs `hivemind-core allow-msg
   recognizer_loop:utterance <client_id>` (and usually `speak`). This bridge
