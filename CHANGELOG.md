@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.3.2a2](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.2a2) (2026-12-23)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.2a1...0.3.2a2)
+
+**Merged pull requests:**
+
+- test: accept each error that a wrong password can cause [\#71](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/pull/71) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.3.2a1](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.2a1) (2026-12-23)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.1a1...0.3.2a1)
+
+**Merged pull requests:**
+
+- fix: keep the Matrix listener alive and limit the HiveMind retries [\#67](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/pull/67) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+## [0.3.1a1](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.1a1) (2026-12-22)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.0a2...0.3.1a1)
+
+**Merged pull requests:**
+
+- fix: keep the access token out of the output, ignore the bot's own messages [\#65](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/pull/65) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.0a2](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.3.0a2) (2026-11-13)
 
 [Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.3.0a1...0.3.0a2)
@@ -83,20 +107,20 @@
 
 ## [0.2.1a6](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.2.1a6) (2026-08-15)
 
-[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.2.1a4...0.2.1a6)
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.2.1a5...0.2.1a6)
 
 **Merged pull requests:**
 
 - Update docker/login-action action to v4 [\#35](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/pull/35) ([renovate[bot]](https://github.com/apps/renovate))
 - Update docker/build-push-action action to v7 [\#34](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/pull/34) ([renovate[bot]](https://github.com/apps/renovate))
 
-## [0.2.1a4](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.2.1a4) (2026-08-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.2.1a5...0.2.1a4)
-
 ## [0.2.1a5](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.2.1a5) (2026-08-15)
 
-[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.2.1a3...0.2.1a5)
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.2.1a4...0.2.1a5)
+
+## [0.2.1a4](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.2.1a4) (2026-08-15)
+
+[Full Changelog](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/compare/0.2.1a3...0.2.1a4)
 
 ## [0.2.1a3](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/tree/0.2.1a3) (2026-08-15)
 

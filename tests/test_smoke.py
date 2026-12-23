@@ -24,6 +24,7 @@ def test_package_exports_bridge():
 def _make_bridge(bot_mention="thehivebot"):
     """Build a bridge with MatrixBot and HiveMindSolver mocked out."""
     with patch("hm_matrix_bridge.MatrixBot") as mock_bot_cls, \
+            patch("hm_matrix_bridge.HiveMessageBusClient"), \
             patch("hm_matrix_bridge.HiveMindSolver") as mock_solver_cls:
         mock_bot = MagicMock()
         mock_bot.bot_mention = bot_mention
