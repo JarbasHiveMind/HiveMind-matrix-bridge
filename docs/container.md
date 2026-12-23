@@ -16,7 +16,7 @@ Write the file `bridge.env`. Do not put quotes around the values:
 ```text
 MATRIX_TOKEN=<access token>
 MATRIX_HOMESERVER=https://matrix.org
-MATRIX_ROOM=#hivemind-bots:matrix.org
+MATRIX_ROOM=#your-room:matrix.org
 MATRIX_BOTNAME=thehivebot
 HIVEMIND_ACCESS_KEY=<access key>
 HIVEMIND_PASSWORD=<password>

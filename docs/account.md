@@ -30,7 +30,7 @@ Give the token to `--matrixtoken`, or set the variable `MATRIX_TOKEN`. The varia
 
 ## The room
 
-Give the room alias to `--room`, for example `#hivemind-bots:matrix.org`. The bridge joins the room at start. For a room that needs an invite, invite the bot account first.
+Give the room alias to `--room`, for example `#your-room:matrix.org`. The bridge joins the room at start. For a room that needs an invite, invite the bot account first.
 
 Always give `--room`. The default is the public room `#hivemind-bots:matrix.org`.
 

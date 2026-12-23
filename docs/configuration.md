@@ -17,7 +17,7 @@ export HIVEMIND_ACCESS_KEY="<access key>"
 export HIVEMIND_PASSWORD="<password>"
 HiveMind-matrix run \
   --botname thehivebot \
-  --room "#hivemind-bots:matrix.org" \
+  --room "#your-room:matrix.org" \
   --host ws://192.168.1.100 \
   --port 5678
 ```

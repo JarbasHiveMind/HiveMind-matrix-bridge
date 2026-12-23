@@ -26,7 +26,7 @@ HiveMind-matrix run \
   --botname thehivebot \
   --matrixtoken "<access token>" \
   --matrixhost https://matrix.org \
-  --room "#hivemind-bots:matrix.org"
+  --room "#your-room:matrix.org"
 ```
 
 ## Steps
@@ -83,7 +83,7 @@ HiveMind-matrix run \
      --botname thehivebot \
      --matrixtoken "<access token>" \
      --matrixhost https://matrix.org \
-     --room "#hivemind-bots:matrix.org"
+     --room "#your-room:matrix.org"
    ```
 
    The bridge connects to the server first. It logs `== connected to HiveMind` and then `== connected to Matrix`.

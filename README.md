@@ -49,7 +49,7 @@ HiveMind-matrix run \
   --botname thehivebot \
   --matrixtoken "<access token>" \
   --matrixhost https://matrix.org \
-  --room "#hivemind-bots:matrix.org"
+  --room "#your-room:matrix.org"
 ```
 
 In the room, write `thehivebot what time is it?`.

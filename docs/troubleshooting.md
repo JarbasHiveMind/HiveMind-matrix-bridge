@@ -41,7 +41,7 @@ The bridge records the key of the server on the first connection. If you did not
 hivemind-client --app matrix-bridge forget-server
 ```
 
-If the identity file holds no host or no port, add `--host` and `--port`.
+If the bridge gets its host or its port from options or variables, give the same values here with `--host` and `--port`.
 
 ## The server log shows `client Noise static key contradicts the pinned key`
 
