@@ -1,51 +1,89 @@
-# Configuration & Credentials Reference
+# Configuration
+<!-- agent-hint
+covers: each option of the command, the identity file and the message flow
+source: hm_matrix_bridge/__main__.py, hm_matrix_bridge/__init__.py, hm_matrix_bridge/matrixapi.py
+generated: no
+verify: for f in $(grep -o 'click.option("--[a-z-]*' hm_matrix_bridge/__main__.py | cut -d'"' -f2); do grep -qF -- "\`$f\`" docs/configuration.md || exit 1; done
+see: troubleshooting.md
+-->
 
-The bridge needs two sets of credentials: one for Matrix, one for the HiveMind hub.
+This page lists the options of `HiveMind-matrix run` and tells you how a message moves through the bridge.
 
-## Matrix credentials
-
-| Option | Meaning |
-| --- | --- |
-| `--matrixhost` | Homeserver base URL, for example `https://matrix.org`. Default `https://matrix.org`. |
-| `--matrixtoken` | Access token for the bot account. Get it from a logged-in Matrix client. |
-| `--room` | Alias of the room to join, for example `#hivemind-bots:matrix.org`. The bot account must be a member. |
-| `--botname` | Mention prefix that triggers the bot. The bridge processes only messages that contain this string. If omitted, the bridge processes every message in the room. |
-
-The bot strips the mention before it sends the rest of the message to the hub. It recognizes the forms `@botname`, `botname:`, and bare `botname`.
-
-## HiveMind credentials
-
-| Option | Meaning | Default |
-| --- | --- | --- |
-| `--key` | HiveMind access key, from `hivemind-core add-client`. | read from identity file |
-| `--password` | HiveMind password, from `hivemind-core add-client`. | read from identity file |
-| `--host` | Hub host. A `ws://` prefix is added automatically if you omit the scheme. | read from identity file |
-| `--port` | Hub port. | `5678` |
-
-### Identity file
-
-When `--key/--password/--host` are not passed, the bridge reads them from the stored `NodeIdentity`. Set it once with:
+## Example
 
 ```bash
-hivemind-client set-identity \
-  --key "your-access-key" \
-  --password "your-password" \
-  --host "ws://192.168.1.100"
+export MATRIX_TOKEN="<access token>"
+export HIVEMIND_ACCESS_KEY="<access key>"
+export HIVEMIND_PASSWORD="<password>"
+HiveMind-matrix run \
+  --botname thehivebot \
+  --room "#your-room:matrix.org" \
+  --host ws://192.168.1.100 \
+  --port 5678
 ```
 
-If neither the options nor a stored identity supply a key, password, and host, the bridge raises:
+## Options
 
+| Option | Variable | Default | Effect |
+| :--- | :--- | :--- | :--- |
+| `--botname` | none | none | The name that triggers the bot |
+| `--matrixtoken` | `MATRIX_TOKEN` | none, required | Access token of the bot account |
+| `--matrixhost` | none | `https://matrix.org` | Homeserver URL |
+| `--room` | none | `#hivemind-bots:matrix.org` | Room that the bridge joins |
+| `--key` | `HIVEMIND_ACCESS_KEY` | identity file | HiveMind access key |
+| `--password` | `HIVEMIND_PASSWORD` | identity file | HiveMind password |
+| `--host` | `HIVEMIND_HOST` | identity file | HiveMind host. The command adds `ws://` to a host with no scheme |
+| `--port` | `HIVEMIND_PORT` | identity file | HiveMind port |
+| `--self-signed` | none | off | Do not verify the TLS certificate of the server |
+| `--lang` | `HIVEMIND_LANG` | `en-us` | Language of the messages in the room |
+
+An option has priority over its variable. Both have priority over the identity file.
+
+For a server with TLS, give a `wss://` host. Use `--self-signed` only for a certificate that no authority signed.
+
+The command logs at `DEBUG` level. The log shows the text of the messages.
+
+## Identity file
+
+The bridge has its own identity file, `~/.config/hivemind/matrix-bridge/_identity.json`. Write it with `hivemind-client --app matrix-bridge set-identity`. The variable `XDG_CONFIG_HOME` replaces `~/.config`.
+
+When that file does not exist and `~/.config/hivemind/_identity.json` exists, the bridge reads that shared file and logs a warning.
+
+The bridge keeps the pinned key of the server in the identity file that it reads. Keep that folder.
+
+If no identity file holds a port, give `--port`. The server listens on port 5678 by default, but the bridge does not select that port itself.
+
+## Message flow
+
+```mermaid
+sequenceDiagram
+    participant U as Room member
+    participant B as Bridge
+    participant S as hivemind-core
+    U->>B: message with the bot name
+    B->>S: recognizer_loop:utterance
+    S->>B: speak (one or more)
+    B->>U: answer in the room
 ```
-NodeIdentity not set, please pass key/password/host or call 'hivemind-client set-identity'
-```
 
-## Response timeout
+- The bridge takes text messages (`m.text`) from other accounts. It does not answer its own messages.
+- The bridge does not answer a message that was sent before it started.
 
-The bridge waits up to 30 seconds for the hub's `speak` reply. On timeout it posts the literal text `Error` to the room. The timeout is a constructor argument, `response_timeout`, on `HiveMindMatrixBridge` for programmatic use.
+The text of the message:
 
-## Encryption
+- With `--botname`, the message must contain the name. The bridge removes `@name`, `name:` and `name` from the text.
+- Without `--botname`, the bridge takes each text message.
+- The utterance has the session id `matrix-<room id>` and the language of `--lang`.
 
-The HiveMind connection is authenticated and encrypted at the protocol layer, handled by `hivemind-bus-client`. The Matrix connection uses the homeserver's HTTPS endpoint. The underlying client library does not support end-to-end encrypted Matrix rooms. Use an unencrypted room.
+The answer:
+
+- The bridge waits for the answer in periods of 5 seconds. It stops at the end of the turn (`ovos.utterance.handled`), or after a period with no `speak`.
+- The bridge joins the `speak` texts with line breaks. With no `speak`, it posts the text `Error`.
+
+The connection to Matrix:
+
+- The bridge sends at most one message each second to Matrix. It handles one message at a time.
+- If a sync with Matrix fails, the bridge tries again. If Matrix refuses the token, the command ends.
 
 ---
-[← Operator setup](operator-setup.md) · [Home](../README.md) · [Examples →](examples.md)
+[← Server setup](setup.md) · [Home](index.md) · [Container →](container.md)

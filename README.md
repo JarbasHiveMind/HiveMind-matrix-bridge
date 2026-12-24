@@ -1,127 +1,71 @@
 # HiveMind Matrix Bridge
+<!-- agent-hint
+covers: what the bridge is, how to install it and one quickstart
+source: hm_matrix_bridge/__main__.py, pyproject.toml
+generated: no
+verify: for f in $(grep -ohE -- "--[a-z][a-z-]*" README.md | sort -u); do grep -qF -- "\"$f\"" hm_matrix_bridge/__main__.py || case $f in --app|--name|--allow|--prerelease) ;; *) exit 1;; esac; done
+see: docs/index.md
+-->
 
-Relay a [Matrix](https://matrix.org) chatroom to a [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) hub.
+This bridge connects a [Matrix](https://matrix.org) room to a [HiveMind](https://github.com/JarbasHiveMind/HiveMind-core) server (`hivemind-core`). A user writes the name of the bot in the room. The bridge sends the text to the server, and posts the spoken answer in the room. The bridge is a HiveMind satellite.
 
-The bridge is a HiveMind **satellite**. Its input and output are a Matrix room instead of a microphone. Messages that mention the bot go to the hub as utterances. The hub's spoken reply posts back into the room. This turns any HiveMind hub, and the OVOS skills behind it, into a Matrix chatbot.
-
+```text
+Matrix room  <->  HiveMind-matrix  <->  hivemind-core  <->  agent
 ```
-Matrix room  ⇄  HiveMind-matrix-bridge  ⇄  HiveMind hub (hivemind-core)  ⇄  OVOS skills
-```
 
-## Prerequisites
+## Requirements
 
-- A running **HiveMind hub** ([hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core)) you can reach over the network.
-- A **HiveMind access key and password** for this bridge, issued by the hub with `hivemind-core add-client` (see [Quickstart](#quickstart)).
-- A **Matrix account** for the bot and an **access token** for it. Any homeserver works (`matrix.org` or self-hosted). Create the account, log in once, and copy its access token (in Element: *Settings → Help & About → Access Token*).
-- The room alias the bot should join, for example `#hivemind-bots:matrix.org`. Invite the bot account to that room.
+- Python 3.10 or later.
+- A `hivemind-core` server with an agent that answers. See [Server setup](docs/setup.md).
+- A Matrix account for the bot, with its access token. See [Matrix account](docs/account.md).
+- A room without end-to-end encryption.
 
 ## Install
 
 ```bash
-pip install git+https://github.com/JarbasHiveMind/HiveMind-matrix-bridge
+uv venv
+. .venv/bin/activate
+uv pip install --prerelease=allow HiveMind-matrix-bridge
 ```
 
-Or from a checkout:
-
-```bash
-git clone https://github.com/JarbasHiveMind/HiveMind-matrix-bridge
-cd HiveMind-matrix-bridge
-pip install .
-```
-
-This installs the `HiveMind-matrix` console command.
+Install the prerelease. The stable release 0.1.1 does not have the connection options that these pages describe.
 
 ## Quickstart
 
-**1. Register the bridge on the hub** (run where `hivemind-core` is installed):
+On the server, add a client for the bridge:
 
 ```bash
-hivemind-core add-client --name matrix-bridge \
-  --access-key "your-access-key" --password "your-password"
+hivemind-core add-client --name matrix-bridge --allow recognizer_loop:utterance
 ```
 
-Note the access key and password. The bridge needs them to authenticate.
+The command prints the access key and the password of the client.
 
-A new client is registered but mute: the hub denies every message type until you whitelist it. Run this too, or the bridge will connect and never do anything:
-
-```bash
-hivemind-core allow-msg recognizer_loop:utterance matrix-bridge
-hivemind-core allow-msg speak matrix-bridge
-```
-
-If you are running more than one bridge on the same host (Matrix, Mattermost, DeltaChat, HackChat side by side), give each one its own `hivemind-client set-identity` credentials and, if applicable, its own config directory. Bridges that share an identity share a Noise session pin, and the hub will treat reconnects from either one as the same client, which breaks encryption for both.
-
-**2. Store the HiveMind credentials** so they are read automatically:
+On the bridge machine, store them and start the bridge:
 
 ```bash
-hivemind-client set-identity \
-  --key "your-access-key" \
-  --password "your-password" \
-  --host "ws://192.168.1.100"
-```
-
-`set-identity` ships with `hivemind-bus-client`, a dependency of this bridge. You can instead pass `--key/--password/--host` on every run, without storing an identity.
-
-**3. Run the bridge:**
-
-```bash
+hivemind-client --app matrix-bridge set-identity \
+  --key "<access key>" --password "<password>" --host ws://192.168.1.100
 HiveMind-matrix run \
   --botname thehivebot \
-  --matrixtoken "syt_your_access_token" \
-  --matrixhost "https://matrix.org" \
-  --room "#hivemind-bots:matrix.org"
+  --matrixtoken "<access token>" \
+  --matrixhost https://matrix.org \
+  --room "#your-room:matrix.org"
 ```
 
-**4. Send a message.** In the joined room, mention the bot:
-
-```
-thehivebot what time is it?
-```
-
-The bridge strips the mention, forwards `what time is it?` to the hub, waits for the hub's `speak` reply, and posts it back to the room.
-
-## Configuration
-
-`HiveMind-matrix run` options:
-
-| Option | Description | Default |
-| --- | --- | --- |
-| `--botname` | Mention prefix that triggers the bot. If omitted, the bridge answers every message in the room. | none |
-| `--matrixtoken` | Matrix access token for the bot account | none |
-| `--matrixhost` | Matrix homeserver URL | `https://matrix.org` |
-| `--room` | Room alias to join | `#hivemind-bots:matrix.org` |
-| `--key` | HiveMind access key | read from identity file |
-| `--password` | HiveMind password | read from identity file |
-| `--host` | HiveMind host (a `ws://` prefix is added if no scheme) | read from identity file |
-| `--port` | HiveMind port | `5678` |
-| `--self-signed` | Accept a self-signed certificate of a `wss://` server | off |
-| `--lang` | Language of the messages | `en-us` |
-
-When `--key/--password/--host` are omitted, the bridge reads them from the stored `NodeIdentity`. If none of the three are available, the bridge exits with an error that points you at `hivemind-client set-identity`.
-
-## Troubleshooting
-
-- **`NodeIdentity not set`**: run `hivemind-client set-identity`, or pass `--key/--password/--host` explicitly.
-- **Bot ignores messages**: with `--botname` set, the message must contain it exactly, and messages without the mention are dropped by design. Without `--botname`, the bridge answers every message in the room instead.
-- **Reply is the literal text `Error`**: the hub did not return a `speak` within the response timeout (30s). Confirm the hub is reachable, the access key is authorized, and an OVOS pipeline produces spoken answers.
-- **Connection refused or no reply**: verify `--host` and `--port` point at the running hub, and that the bridge's access key is registered (`hivemind-core list-clients`).
-- **Bridge connects but the room never gets a reply**: the client is registered but not whitelisted. Run `hivemind-core allow-msg recognizer_loop:utterance matrix-bridge` and `hivemind-core allow-msg speak matrix-bridge` on the hub.
-- **`invalid api key` at connect time**: the hub rejected the handshake, usually because the bridge (or `hivemind-bus-client`) is older than the hub. Upgrade the bridge.
-- **"reconnect worker already running" in the bridge log**: a known issue in older `hivemind-bus-client` releases when a connection drops and retries overlap. It is fixed upstream; upgrade `hivemind-bus-client` and the bridge.
-- **Handshake fails after the hub was reinstalled or the client's key changed**: the bridge is holding a stale Noise session pin from a previous run. Clear it on the hub with `hivemind-core reset-noise-pin matrix-bridge` and restart the bridge.
+In the room, write `thehivebot what time is it?`.
 
 ## Documentation
 
-- **[Setup walkthrough](docs/setup.md)**: a full path from an empty machine to a running bridge.
-- **[Operator setup](docs/operator-setup.md)**: get the bot's Matrix account and access token (or self-host a homeserver), register the bridge on a HiveMind hub, run it, and check the live end-to-end test.
-- **[Configuration reference](docs/configuration.md)**: every option, credential, and default.
-- **[Examples](docs/examples.md)**: sample runs and embedding the bridge in your own program.
-
-## Related projects
-
-- [HiveMind-core](https://github.com/JarbasHiveMind/HiveMind-core): the HiveMind hub this bridge connects to.
-- [hivemind-bus-client](https://github.com/JarbasHiveMind/hivemind-bus-client): the client library that provides `set-identity` and the HiveMind connection.
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order |
+| [Matrix account](docs/account.md) | The bot account, its token and the room |
+| [Server setup](docs/setup.md) | The full path from the server to the first answer |
+| [Configuration](docs/configuration.md) | Options, variables, identity file, message flow |
+| [Container](docs/container.md) | The bridge in Docker |
+| [Troubleshooting](docs/troubleshooting.md) | Errors and their repair |
+| [HiveMind community docs: Matrix Bridge](https://jarbashivemind.github.io/HiveMind-community-docs/integrations/matrix/) | The bridge in the HiveMind documentation |
 
 ## License
 
-See [LICENSE](LICENSE).
+Apache 2.0. See [LICENSE](LICENSE). `pyproject.toml` names MIT ([issue 63](https://github.com/JarbasHiveMind/HiveMind-matrix-bridge/issues/63)).
