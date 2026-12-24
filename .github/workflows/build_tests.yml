@@ -10,7 +10,7 @@ jobs:
     uses: OpenVoiceOS/gh-automations/.github/workflows/build-tests.yml@dev
     secrets: inherit
     with:
-      python_versions: '["3.10", "3.11", "3.12", "3.13"]'
+      python_versions: '["3.11", "3.12", "3.13"]'
       install_extras: 'test'
       # network-free tests only, all of tests/ less tests/e2e; the real-hub e2e
       # suite runs in its own workflow (e2e_tests.yml) where hivescope is

@@ -48,7 +48,7 @@ Then **create or pick a room**, note its alias (for example
 
 - The bot's **access token**, **homeserver URL**, and target **room alias**.
 - A running **HiveMind hub** (`hivemind-core`) you can reach.
-- Python 3.10 or later. `matrix-client` is a hard dependency, installed with the bridge.
+- Python 3.11 or later. `matrix-client` is a hard dependency, installed with the bridge.
 
 ## 3. Register the bridge on the hub
 
